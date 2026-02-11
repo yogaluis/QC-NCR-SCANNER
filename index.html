@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FG Scanner</title><script src="https://unpkg.com/html5-qrcode"></script>
+<style>body{font-family:Arial;background:#0f172a;color:white;margin:0;padding:16px}h1{text-align:center}.container{max-width:520px;margin:auto}input,button{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:none;font-size:16px}button{background:#e5e7eb;color:black;font-weight:bold}#result{margin-top:15px;padding:16px;border-radius:14px;text-align:center}.green{background:#065f46}.red{background:#7f1d1d}table{width:100%;margin-top:15px;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #334155;text-align:left}#reader{margin-top:10px}</style>
+</head><body><div class="container"><h1>FG Quality & Traceability</h1>
+<input id="manual" placeholder="Input kode contoh EAJ"><button onclick="processCode(document.getElementById('manual').value)">Submit</button>
+<button onclick="startCamera()">Scan Kamera</button><div id="reader"></div>
+<input type="file" accept="image/*" onchange="scanFile(event)"><div id="result"></div>
+<table><thead><tr><th>Waktu</th><th>Barcode</th><th>Status</th></tr></thead><tbody id="history"></tbody></table>
+<button onclick="downloadCSV()">Download Excel</button></div>
+<script>
+const yearStart=2022;const letters="ABCDEFGHJKLMNPQRSTUVWXYZ";const monthLetters="ABCDEFGHJKLM";
+function decode(code){code=code.toUpperCase().substring(0,3);let y=letters.indexOf(code[0]);let m=monthLetters.indexOf(code[1]);let area=code[2]=='J'?'NCR':code[2]=='X'?'PM10':'Unknown';if(y<0||m<0)return null;return{date:new Date(yearStart+y,m,1),year:yearStart+y,month:m,area:area,raw:code};}
+function diff(date){let now=new Date();let days=Math.floor((now-date)/(1000*60*60*24));let months=Math.floor(days/30);let rem=days%30;if(months<1)return days+" hari";return months+" bulan "+rem+" hari";}
+function processCode(code){let d=decode(code);if(!d)return;let ageDays=Math.floor((new Date()-d.date)/(1000*60*60*24));let status=ageDays>365?"EXPIRED":"Dapat Dikirim";let color=ageDays>365?"red":"green";document.getElementById('result').className=color;document.getElementById('result').innerHTML=`<h2>${status}</h2>Kode: ${d.raw}<br>Tahun: ${d.year}<br>Bulan: ${d.month+1}<br>Area: ${d.area}<br>Umur: ${diff(d.date)}`;saveHistory(d.raw,status);}
+function saveHistory(code,status){let h=JSON.parse(localStorage.getItem("hist")||"[]");h.unshift({time:new Date().toLocaleString(),code,status});localStorage.setItem("hist",JSON.stringify(h));render();}
+function render(){let h=JSON.parse(localStorage.getItem("hist")||"[]");let tb=document.getElementById("history");tb.innerHTML="";h.forEach(r=>tb.innerHTML+=`<tr><td>${r.time}</td><td>${r.code}</td><td>${r.status}</td></tr>`);}render();
+let scanner;function startCamera(){if(scanner){scanner.clear();}scanner=new Html5Qrcode("reader");scanner.start({facingMode:"environment"},{fps:10,qrbox:250},txt=>{processCode(txt);scanner.stop();});}
+function scanFile(e){const file=e.target.files[0];if(!file)return;Html5Qrcode.scanFile(file,true).then(txt=>processCode(txt));}
+function downloadCSV(){let h=JSON.parse(localStorage.getItem("hist")||"[]");let csv="Waktu,Barcode,Status\n"+h.map(r=>`${r.time},${r.code},${r.status}`).join("\n");let blob=new Blob([csv],{type:"text/csv"});let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="history.csv";a.click();}
+</script></body></html>
